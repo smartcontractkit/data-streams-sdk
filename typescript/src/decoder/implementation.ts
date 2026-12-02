@@ -1,4 +1,5 @@
-import { AbiCoder, dataSlice, getBytes, isHexString, Result } from "ethers";
+import * as AbiParameters from "ox/AbiParameters";
+import * as Hex from "ox/Hex";
 import { ReportDecodingError } from "../types/errors";
 import {
   DecodedReport,
@@ -23,8 +24,21 @@ import {
 import { SDKLogger } from "../utils/logger";
 import { getReportVersion, ReportVersion } from "../utils/report";
 
-const globalAbiCoder = new AbiCoder();
-const outerReportAbiCoder = new AbiCoder();
+// Integers wider than 48 bits decode to bigint; narrower integers decode to number.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type DecodedValues = readonly any[];
+
+const fullReportSchema = [
+  { type: "bytes32[3]", name: "reportContext" },
+  { type: "bytes", name: "reportBlob" },
+  { type: "bytes32[]", name: "rawRs" },
+  { type: "bytes32[]", name: "rawSs" },
+  { type: "bytes32", name: "rawVs" },
+] as const;
+
+function decodeValues(schema: AbiParameters.AbiParameters, data: Hex.Hex): DecodedValues {
+  return AbiParameters.decode(schema, data);
+}
 
 const reportSchemaV2 = [
   { type: "bytes32", name: "feedId" },
@@ -229,7 +243,7 @@ export function decodeReport(
 
   try {
     // Ensure the report starts with 0x
-    if (!isHexString(reportHex)) {
+    if (!Hex.validate(reportHex, { strict: true })) {
       throw new ReportDecodingError("Report hex string must start with 0x");
     }
 
@@ -238,23 +252,10 @@ export function decodeReport(
     logger?.debug(`Detected report version: ${version}`);
 
     // First decode the full report structure to get the report blob
-    const fullReportAbi = [
-      { type: "bytes32[3]", name: "reportContext" },
-      { type: "bytes", name: "reportBlob" },
-      { type: "bytes32[]", name: "rawRs" },
-      { type: "bytes32[]", name: "rawSs" },
-      { type: "bytes32", name: "rawVs" },
-    ];
-
-    const decodedFullReport = outerReportAbiCoder.decode(
-      fullReportAbi.map(item => item.type),
-      reportHex
-    );
-
-    const reportBlob = decodedFullReport[1];
+    const [, reportBlob] = AbiParameters.decode(fullReportSchema, reportHex);
 
     // The schema is selected from the caller's feed ID, so it must match the signed one
-    const signedFeedId = dataSlice(reportBlob, 0, 32);
+    const signedFeedId = Hex.slice(reportBlob, 0, 32, { strict: true });
     if (signedFeedId.toLowerCase() !== feedId.toLowerCase()) {
       throw new ReportDecodingError(`Feed ID mismatch: expected ${feedId}, but report is signed for ${signedFeedId}`);
     }
@@ -268,7 +269,7 @@ export function decodeReport(
   }
 }
 
-const reportDecoders: Record<ReportVersion, (reportBlob: string) => DecodedReport> = {
+const reportDecoders: Record<ReportVersion, (reportBlob: Hex.Hex) => DecodedReport> = {
   V2: decodeV2Report,
   V3: decodeV3Report,
   V4: decodeV4Report,
@@ -287,7 +288,7 @@ const reportDecoders: Record<ReportVersion, (reportBlob: string) => DecodedRepor
 /**
  * Decode the fields shared by every report schema, which occupy the first six ABI slots
  */
-function decodeCommonFields(decoded: Result): DecodedReportFields {
+function decodeCommonFields(decoded: DecodedValues): DecodedReportFields {
   return {
     feedID: decoded[0],
     validFromTimestamp: Number(decoded[1]),
@@ -298,12 +299,9 @@ function decodeCommonFields(decoded: Result): DecodedReportFields {
   };
 }
 
-function decodeV2Report(reportBlob: string): DecodedV2Report {
+function decodeV2Report(reportBlob: Hex.Hex): DecodedV2Report {
   try {
-    const decoded = globalAbiCoder.decode(
-      reportSchemaV2.map(item => item.type),
-      getBytes(reportBlob)
-    );
+    const decoded = decodeValues(reportSchemaV2, reportBlob);
 
     return {
       version: "V2",
@@ -317,12 +315,9 @@ function decodeV2Report(reportBlob: string): DecodedV2Report {
   }
 }
 
-function decodeV3Report(reportBlob: string): DecodedV3Report {
+function decodeV3Report(reportBlob: Hex.Hex): DecodedV3Report {
   try {
-    const decoded = globalAbiCoder.decode(
-      reportSchemaV3.map(item => item.type),
-      getBytes(reportBlob)
-    );
+    const decoded = decodeValues(reportSchemaV3, reportBlob);
 
     return {
       version: "V3",
@@ -338,12 +333,9 @@ function decodeV3Report(reportBlob: string): DecodedV3Report {
   }
 }
 
-function decodeV4Report(reportBlob: string): DecodedV4Report {
+function decodeV4Report(reportBlob: Hex.Hex): DecodedV4Report {
   try {
-    const decoded = globalAbiCoder.decode(
-      reportSchemaV4.map(item => item.type),
-      getBytes(reportBlob)
-    );
+    const decoded = decodeValues(reportSchemaV4, reportBlob);
 
     const marketStatus = Number(decoded[7]);
     if (
@@ -367,12 +359,9 @@ function decodeV4Report(reportBlob: string): DecodedV4Report {
   }
 }
 
-function decodeV5Report(reportBlob: string): DecodedV5Report {
+function decodeV5Report(reportBlob: Hex.Hex): DecodedV5Report {
   try {
-    const decoded = globalAbiCoder.decode(
-      reportSchemaV5.map(item => item.type),
-      getBytes(reportBlob)
-    );
+    const decoded = decodeValues(reportSchemaV5, reportBlob);
 
     return {
       version: "V5",
@@ -388,12 +377,9 @@ function decodeV5Report(reportBlob: string): DecodedV5Report {
   }
 }
 
-function decodeV6Report(reportBlob: string): DecodedV6Report {
+function decodeV6Report(reportBlob: Hex.Hex): DecodedV6Report {
   try {
-    const decoded = globalAbiCoder.decode(
-      reportSchemaV6.map(item => item.type),
-      getBytes(reportBlob)
-    );
+    const decoded = decodeValues(reportSchemaV6, reportBlob);
 
     return {
       version: "V6",
@@ -411,12 +397,9 @@ function decodeV6Report(reportBlob: string): DecodedV6Report {
   }
 }
 
-function decodeV7Report(reportBlob: string): DecodedV7Report {
+function decodeV7Report(reportBlob: Hex.Hex): DecodedV7Report {
   try {
-    const decoded = globalAbiCoder.decode(
-      reportSchemaV7.map(item => item.type),
-      getBytes(reportBlob)
-    );
+    const decoded = decodeValues(reportSchemaV7, reportBlob);
 
     return {
       version: "V7",
@@ -430,12 +413,9 @@ function decodeV7Report(reportBlob: string): DecodedV7Report {
   }
 }
 
-function decodeV8Report(reportBlob: string): DecodedV8Report {
+function decodeV8Report(reportBlob: Hex.Hex): DecodedV8Report {
   try {
-    const decoded = globalAbiCoder.decode(
-      reportSchemaV8.map(item => item.type),
-      getBytes(reportBlob)
-    );
+    const decoded = decodeValues(reportSchemaV8, reportBlob);
 
     const marketStatus = Number(decoded[8]);
     if (
@@ -460,12 +440,9 @@ function decodeV8Report(reportBlob: string): DecodedV8Report {
   }
 }
 
-function decodeV9Report(reportBlob: string): DecodedV9Report {
+function decodeV9Report(reportBlob: Hex.Hex): DecodedV9Report {
   try {
-    const decoded = globalAbiCoder.decode(
-      reportSchemaV9.map(item => item.type),
-      getBytes(reportBlob)
-    );
+    const decoded = decodeValues(reportSchemaV9, reportBlob);
 
     const ripcord = Number(decoded[9]);
     if (ripcord !== Ripcord.NORMAL && ripcord !== Ripcord.PAUSED) {
@@ -487,12 +464,9 @@ function decodeV9Report(reportBlob: string): DecodedV9Report {
   }
 }
 
-function decodeV10Report(reportBlob: string): DecodedV10Report {
+function decodeV10Report(reportBlob: Hex.Hex): DecodedV10Report {
   try {
-    const decoded = globalAbiCoder.decode(
-      reportSchemaV10.map(item => item.type),
-      getBytes(reportBlob)
-    );
+    const decoded = decodeValues(reportSchemaV10, reportBlob);
 
     const marketStatus = Number(decoded[8]);
     if (
@@ -521,12 +495,9 @@ function decodeV10Report(reportBlob: string): DecodedV10Report {
   }
 }
 
-function decodeV11Report(reportBlob: string): DecodedV11Report {
+function decodeV11Report(reportBlob: Hex.Hex): DecodedV11Report {
   try {
-    const decoded = globalAbiCoder.decode(
-      reportSchemaV11.map(item => item.type),
-      getBytes(reportBlob)
-    );
+    const decoded = decodeValues(reportSchemaV11, reportBlob);
 
     return {
       version: "V11",
@@ -547,12 +518,9 @@ function decodeV11Report(reportBlob: string): DecodedV11Report {
   }
 }
 
-function decodeV12Report(reportBlob: string): DecodedV12Report {
+function decodeV12Report(reportBlob: Hex.Hex): DecodedV12Report {
   try {
-    const decoded = globalAbiCoder.decode(
-      reportSchemaV12.map(item => item.type),
-      getBytes(reportBlob)
-    );
+    const decoded = decodeValues(reportSchemaV12, reportBlob);
 
     const ripcord = Number(decoded[9]);
     if (ripcord !== Ripcord.NORMAL && ripcord !== Ripcord.PAUSED) {
@@ -574,12 +542,9 @@ function decodeV12Report(reportBlob: string): DecodedV12Report {
   }
 }
 
-function decodeV13Report(reportBlob: string): DecodedV13Report {
+function decodeV13Report(reportBlob: Hex.Hex): DecodedV13Report {
   try {
-    const decoded = globalAbiCoder.decode(
-      reportSchemaV13.map(item => item.type),
-      getBytes(reportBlob)
-    );
+    const decoded = decodeValues(reportSchemaV13, reportBlob);
 
     return {
       version: "V13",
@@ -597,12 +562,9 @@ function decodeV13Report(reportBlob: string): DecodedV13Report {
   }
 }
 
-function decodeV14Report(reportBlob: string): DecodedV14Report {
+function decodeV14Report(reportBlob: Hex.Hex): DecodedV14Report {
   try {
-    const decoded = globalAbiCoder.decode(
-      reportSchemaV14.map(item => item.type),
-      getBytes(reportBlob)
-    );
+    const decoded = decodeValues(reportSchemaV14, reportBlob);
 
     // contractMonth must be a number from 1 (Jan) to 12 (Dec).
     const contractMonth = Number(decoded[13]);
