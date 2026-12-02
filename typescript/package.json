@@ -4,16 +4,26 @@
   "description": "TypeScript SDK for Chainlink Data Streams",
   "main": "dist/src/index.js",
   "types": "dist/src/index.d.ts",
+  "typesVersions": {
+    "*": {
+      "decoder": ["dist/src/decoder/index.d.ts"]
+    }
+  },
   "exports": {
     ".": {
       "types": "./dist/src/index.d.ts",
       "import": "./dist/src/index.js",
       "require": "./dist/src/index.js"
     },
+    "./decoder": {
+      "types": "./dist/src/decoder/index.d.ts",
+      "import": "./dist/src/decoder/index.js",
+      "require": "./dist/src/decoder/index.js"
+    },
     "./package.json": "./package.json"
   },
   "engines": {
-    "node": ">=20.0.0"
+    "node": "^22.12.0 || >=24.0.0"
   },
   "files": [
     "dist",
@@ -54,7 +64,7 @@
   },
   "homepage": "https://github.com/smartcontractkit/data-streams-sdk/tree/main/typescript#readme",
   "dependencies": {
-    "ethers": "^6.15.0",
+    "ox": "1.9.1",
     "ws": "^8.18.3"
   },
   "peerDependencies": {
@@ -67,12 +77,13 @@
   },
   "devDependencies": {
     "@types/jest": "^30.0.0",
-    "@types/node": "^20.10.4",
+    "@types/node": "^24.0.0",
     "@types/ws": "^8.18.1",
     "@typescript-eslint/eslint-plugin": "^8.39.0",
     "@typescript-eslint/parser": "^8.39.0",
     "dotenv": "^16.6.1",
     "eslint": "^9.32.0",
+    "ethers": "^6.15.0",
     "husky": "^9.1.7",
     "jest": "^30.0.5",
     "lint-staged": "^15.5.2",
