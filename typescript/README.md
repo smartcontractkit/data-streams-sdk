@@ -39,7 +39,7 @@ npm install @chainlink/data-streams-sdk
 ```
 
 **Requirements:**
-- Node.js >= 24.0.0
+- Node.js >= 22.12.0 (or >= 24.0.0)
 - TypeScript >= 5.3.x
 - Valid Chainlink Data Streams credentials
 
