@@ -4,6 +4,11 @@
   "description": "TypeScript SDK for Chainlink Data Streams",
   "main": "dist/src/index.js",
   "types": "dist/src/index.d.ts",
+  "typesVersions": {
+    "*": {
+      "decoder": ["dist/src/decoder/index.d.ts"]
+    }
+  },
   "exports": {
     ".": {
       "types": "./dist/src/index.d.ts",
