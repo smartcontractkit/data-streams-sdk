@@ -235,6 +235,12 @@ import { decodeReport } from '@chainlink/data-streams-sdk';
 const decoded = decodeReport(report.fullReport, report.feedID);
 ```
 
+To decode reports without the client, stream, and WebSocket code, import the decoder subpath:
+
+```typescript
+import { decodeReport } from '@chainlink/data-streams-sdk/decoder';
+```
+
 ### Schema Auto-Detection
 
 The SDK automatically detects and decodes all report versions based on Feed ID patterns:

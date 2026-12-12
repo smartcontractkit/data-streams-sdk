@@ -1,0 +1,53 @@
+name: TypeScript Tests
+
+on:
+  pull_request:
+    paths:
+      - "typescript/**"
+      - ".github/workflows/ts-tests.yml"
+  push:
+    branches: [main]
+    paths:
+      - "typescript/**"
+      - ".github/workflows/ts-tests.yml"
+
+concurrency:
+  group: ts-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./typescript
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20.0.0'
+          cache: npm
+          cache-dependency-path: typescript/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Check formatting
+        run: npm run format:check
+
+      - name: Run tests
+        run: npm run test:ci
+
+      - name: Test the packed package
+        run: npm run test:package

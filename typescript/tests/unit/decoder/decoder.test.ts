@@ -2,7 +2,7 @@
  * Unit Tests for Report Decoder
  *
  * These tests validate the report decoding functionality by:
- * - Testing decoding of all supported report formats (V2-V13)
+ * - Testing decoding of all supported report formats (V2-V15)
  * - Validating error handling for malformed reports
  * - Checking edge cases like empty reports and invalid versions
  *
@@ -52,6 +52,28 @@ const mockV13FeedId = "0x000d" + "7".repeat(60);
 const mockV14FeedId = "0x000e" + "7".repeat(60);
 const mockV15FeedId = "0x000f" + "7".repeat(60);
 
+// Fixed timestamps with a different value for each field, so that a decoder that reads the
+// wrong ABI slot returns a wrong value.
+const VALID_FROM = 1765000000;
+const OBSERVATIONS = 1765000005;
+const EXPIRES_AT = 1765003600;
+const V5_TIMESTAMP = 1765000010;
+const V8_LAST_UPDATE_TIMESTAMP = 1765000002000000000n;
+const V9_NAV_DATE = 1764979200n;
+const V10_LAST_UPDATE_TIMESTAMP = 1765000003000000000n;
+const V10_ACTIVATION_DATE_TIME = 1765086400;
+const V11_LAST_SEEN_TIMESTAMP_NS = 1765000004123456789n;
+const V12_NAV_DATE = 1764892800n;
+
+const commonFields = (feedID: string) => ({
+  feedID,
+  validFromTimestamp: VALID_FROM,
+  observationsTimestamp: OBSERVATIONS,
+  nativeFee: 1000000000000000000n,
+  linkFee: 2000000000000000000n,
+  expiresAt: EXPIRES_AT,
+});
+
 // Create a properly encoded full report
 const mockReportContext = [
   "0x0000000000000000000000000000000000000000000000000000000000000001",
@@ -64,11 +86,11 @@ const mockV2ReportBlob = abiCoder.encode(
   ["bytes32", "uint32", "uint32", "uint192", "uint192", "uint32", "int192"],
   [
     mockV2FeedId,
-    Math.floor(Date.now() / 1000),
-    Math.floor(Date.now() / 1000),
+    VALID_FROM,
+    OBSERVATIONS,
     1000000000000000000n, // 1 native token
     2000000000000000000n, // 2 LINK
-    Math.floor(Date.now() / 1000) + 3600, // expires in 1 hour
+    EXPIRES_AT,
     50000000000000000000n, // $50 price
   ]
 );
@@ -78,11 +100,11 @@ const mockV3ReportBlob = abiCoder.encode(
   ["bytes32", "uint32", "uint32", "uint192", "uint192", "uint32", "int192", "int192", "int192"],
   [
     mockV3FeedId,
-    Math.floor(Date.now() / 1000),
-    Math.floor(Date.now() / 1000),
+    VALID_FROM,
+    OBSERVATIONS,
     1000000000000000000n, // 1 native token
     2000000000000000000n, // 2 LINK
-    Math.floor(Date.now() / 1000) + 3600, // expires in 1 hour
+    EXPIRES_AT,
     50000000000000000000n, // $50 price
     49000000000000000000n, // $49 bid
     51000000000000000000n, // $51 ask
@@ -94,11 +116,11 @@ const mockV4ReportBlob = abiCoder.encode(
   ["bytes32", "uint32", "uint32", "uint192", "uint192", "uint32", "int192", "uint8"],
   [
     mockV4FeedId,
-    Math.floor(Date.now() / 1000),
-    Math.floor(Date.now() / 1000),
+    VALID_FROM,
+    OBSERVATIONS,
     1000000000000000000n, // 1 native token
     2000000000000000000n, // 2 LINK
-    Math.floor(Date.now() / 1000) + 3600, // expires in 1 hour
+    EXPIRES_AT,
     50000000000000000000n, // $50 price
     2, // ACTIVE market status
   ]
@@ -109,13 +131,13 @@ const mockV5ReportBlob = abiCoder.encode(
   ["bytes32", "uint32", "uint32", "uint192", "uint192", "uint32", "int192", "uint32", "uint32"],
   [
     mockV5FeedId,
-    Math.floor(Date.now() / 1000),
-    Math.floor(Date.now() / 1000),
+    VALID_FROM,
+    OBSERVATIONS,
     1000000000000000000n,
     2000000000000000000n,
-    Math.floor(Date.now() / 1000) + 3600,
+    EXPIRES_AT,
     1234567890000000000n,
-    Math.floor(Date.now() / 1000),
+    V5_TIMESTAMP,
     3600,
   ]
 );
@@ -125,11 +147,11 @@ const mockV6ReportBlob = abiCoder.encode(
   ["bytes32", "uint32", "uint32", "uint192", "uint192", "uint32", "int192", "int192", "int192", "int192", "int192"],
   [
     mockV6FeedId,
-    Math.floor(Date.now() / 1000),
-    Math.floor(Date.now() / 1000),
+    VALID_FROM,
+    OBSERVATIONS,
     1000000000000000000n,
     2000000000000000000n,
-    Math.floor(Date.now() / 1000) + 3600,
+    EXPIRES_AT,
     50000000000000000000n,
     51000000000000000000n,
     52000000000000000000n,
@@ -141,15 +163,7 @@ const mockV6ReportBlob = abiCoder.encode(
 // Create V7 report blob
 const mockV7ReportBlob = abiCoder.encode(
   ["bytes32", "uint32", "uint32", "uint192", "uint192", "uint32", "int192"],
-  [
-    mockV7FeedId,
-    Math.floor(Date.now() / 1000),
-    Math.floor(Date.now() / 1000),
-    1000000000000000000n,
-    2000000000000000000n,
-    Math.floor(Date.now() / 1000) + 3600,
-    987654321000000000n,
-  ]
+  [mockV7FeedId, VALID_FROM, OBSERVATIONS, 1000000000000000000n, 2000000000000000000n, EXPIRES_AT, 987654321000000000n]
 );
 
 // Create V8 report blob
@@ -157,12 +171,12 @@ const mockV8ReportBlob = abiCoder.encode(
   ["bytes32", "uint32", "uint32", "uint192", "uint192", "uint32", "uint64", "int192", "uint32"],
   [
     mockV8FeedId,
-    Math.floor(Date.now() / 1000),
-    Math.floor(Date.now() / 1000),
+    VALID_FROM,
+    OBSERVATIONS,
     1000000000000000000n, // 1 native token
     2000000000000000000n, // 2 LINK
-    Math.floor(Date.now() / 1000) + 3600, // expires in 1 hour
-    BigInt(Math.floor(Date.now() / 1000)), // lastUpdateTimestamp
+    EXPIRES_AT,
+    V8_LAST_UPDATE_TIMESTAMP, // lastUpdateTimestamp
     60000000000000000000n, // $60 midPrice
     2, // ACTIVE market status
   ]
@@ -173,13 +187,13 @@ const mockV9ReportBlob = abiCoder.encode(
   ["bytes32", "uint32", "uint32", "uint192", "uint192", "uint32", "int192", "uint64", "int192", "uint32"],
   [
     mockV9FeedId,
-    Math.floor(Date.now() / 1000),
-    Math.floor(Date.now() / 1000),
+    VALID_FROM,
+    OBSERVATIONS,
     1000000000000000000n, // 1 native token
     2000000000000000000n, // 2 LINK
-    Math.floor(Date.now() / 1000) + 3600, // expires in 1 hour
+    EXPIRES_AT,
     1050000000000000000n, // $1.05 navPerShare
-    BigInt(Math.floor(Date.now() / 1000)), // navDate
+    V9_NAV_DATE, // navDate
     100000000000000000000000n, // $100k AUM
     0, // Normal ripcord (not paused)
   ]
@@ -204,17 +218,17 @@ const mockV10ReportBlob = abiCoder.encode(
   ],
   [
     mockV10FeedId,
-    Math.floor(Date.now() / 1000),
-    Math.floor(Date.now() / 1000),
+    VALID_FROM,
+    OBSERVATIONS,
     1000000000000000000n, // 1 native token
     2000000000000000000n, // 2 LINK
-    Math.floor(Date.now() / 1000) + 3600, // expires in 1 hour
-    BigInt(Math.floor(Date.now() / 1000)), // lastUpdateTimestamp
+    EXPIRES_AT,
+    V10_LAST_UPDATE_TIMESTAMP, // lastUpdateTimestamp
     75000000000000000000n, // $75 price
     2, // ACTIVE market status
     1000000000000000000n, // 1.0 currentMultiplier (18 decimals)
     1100000000000000000n, // 1.1 newMultiplier (18 decimals)
-    Math.floor(Date.now() / 1000) + 86400, // activationDateTime (1 day later)
+    V10_ACTIVATION_DATE_TIME, // activationDateTime (1 day later)
     150000000000000000000n, // $150 tokenizedPrice (2x the base price)
   ]
 );
@@ -240,19 +254,19 @@ const mockV11ReportBlob = abiCoder.encode(
   ],
   [
     mockV11FeedId,
-    Math.floor(Date.now() / 1000),
-    Math.floor(Date.now() / 1000),
+    VALID_FROM,
+    OBSERVATIONS,
     1000000000000000000n, // 1 native token
     2000000000000000000n, // 2 LINK
-    Math.floor(Date.now() / 1000) + 3600, // expires in 1 hour
+    EXPIRES_AT,
 
     103000000000000000000n, // mid 103
-    BigInt(Math.floor(Date.now() * 1000000)), // last seen timestamp nanos
+    V11_LAST_SEEN_TIMESTAMP_NS, // last seen timestamp nanos
     101000000000000000000n, // bid 101
     BigInt(10001), // bid volume
     105000000000000000000n, // ask 105
     BigInt(10002), // ask volume
-    103000000000000000000n, // last traded price 103
+    104000000000000000000n, // last traded price 104
     2, // market status open
   ]
 );
@@ -262,14 +276,14 @@ const mockV12ReportBlob = abiCoder.encode(
   ["bytes32", "uint32", "uint32", "uint192", "uint192", "uint32", "int192", "int192", "uint64", "uint32"],
   [
     mockV12FeedId,
-    Math.floor(Date.now() / 1000),
-    Math.floor(Date.now() / 1000),
+    VALID_FROM,
+    OBSERVATIONS,
     1000000000000000000n, // 1 native token
     2000000000000000000n, // 2 LINK
-    Math.floor(Date.now() / 1000) + 3600, // expires in 1 hour
+    EXPIRES_AT,
     1050000000000000000n, // $1.05 navPerShare
     1060000000000000000n, // $1.06 nextNavPerShare
-    BigInt(Math.floor(Date.now() / 1000)), // navDate
+    V12_NAV_DATE, // navDate
     0, // Normal ripcord (not paused)
   ]
 );
@@ -291,11 +305,11 @@ const mockV13ReportBlob = abiCoder.encode(
   ],
   [
     mockV13FeedId,
-    Math.floor(Date.now() / 1000),
-    Math.floor(Date.now() / 1000),
+    VALID_FROM,
+    OBSERVATIONS,
     1000000000000000000n, // 1 native token
     2000000000000000000n, // 2 LINK
-    Math.floor(Date.now() / 1000) + 3600, // expires in 1 hour
+    EXPIRES_AT,
     75000000000000000000n, // best ask $75
     78000000000000000000n, // best bid $78
     10000, // ask volume
@@ -327,11 +341,11 @@ const mockV14ReportBlob = abiCoder.encode(
   ],
   [
     mockV14FeedId,
-    Math.floor(Date.now() / 1000),
-    Math.floor(Date.now() / 1000),
+    VALID_FROM,
+    OBSERVATIONS,
     1000000000000000000n, // 1 native token
     2000000000000000000n, // 2 LINK
-    Math.floor(Date.now() / 1000) + 3600, // expires in 1 hour
+    EXPIRES_AT,
     100000000000000000000n, // mid price $100
     99000000000000000000n, // bid price $99
     101000000000000000000n, // ask price $101
@@ -505,11 +519,11 @@ const mockV15ReportBlob = abiCoder.encode(
   ],
   [
     mockV15FeedId,
-    Math.floor(Date.now() / 1000),
-    Math.floor(Date.now() / 1000),
+    VALID_FROM,
+    OBSERVATIONS,
     1000000000000000000n, // 1 native token
     2000000000000000000n, // 2 LINK
-    Math.floor(Date.now() / 1000) + 3600, // expires in 1 hour
+    EXPIRES_AT,
     137250000000000000000n,
     211500000000000000000n,
     95125000000000000000n,
@@ -697,24 +711,24 @@ describe("Report Decoder", () => {
   describe("v2 reports", () => {
     it("should decode valid v2 report", () => {
       const decoded = decodeReport(mockV2FullReport, mockV2FeedId) as DecodedV2Report;
-      expect(decoded).toBeDefined();
-      expect(decoded.version).toBe("V2");
-      expect(decoded.price).toBeDefined();
+      expect(decoded).toStrictEqual({
+        version: "V2",
+        ...commonFields(mockV2FeedId),
+        price: 50000000000000000000n,
+      });
     });
   });
 
   describe("v3 reports", () => {
     it("should decode valid v3 report", () => {
       const decoded = decodeReport(mockV3FullReport, mockV3FeedId) as DecodedV3Report;
-
-      expect(decoded).toBeDefined();
-      expect(decoded.version).toBe("V3");
-      expect(decoded.nativeFee).toBeDefined();
-      expect(decoded.linkFee).toBeDefined();
-      expect(decoded.expiresAt).toBeDefined();
-      expect(decoded.price).toBeDefined();
-      expect(decoded.bid).toBeDefined();
-      expect(decoded.ask).toBeDefined();
+      expect(decoded).toStrictEqual({
+        version: "V3",
+        ...commonFields(mockV3FeedId),
+        price: 50000000000000000000n,
+        bid: 49000000000000000000n,
+        ask: 51000000000000000000n,
+      });
     });
 
     it("should handle malformed v3 report", () => {
@@ -726,14 +740,12 @@ describe("Report Decoder", () => {
   describe("v4 reports", () => {
     it("should decode valid v4 report", () => {
       const decoded = decodeReport(mockV4FullReport, mockV4FeedId) as DecodedV4Report;
-
-      expect(decoded).toBeDefined();
-      expect(decoded.version).toBe("V4");
-      expect(decoded.nativeFee).toBeDefined();
-      expect(decoded.linkFee).toBeDefined();
-      expect(decoded.expiresAt).toBeDefined();
-      expect(decoded.price).toBeDefined();
-      expect(decoded.marketStatus).toBeDefined();
+      expect(decoded).toStrictEqual({
+        version: "V4",
+        ...commonFields(mockV4FeedId),
+        price: 50000000000000000000n,
+        marketStatus: 2,
+      });
     });
 
     it("should handle malformed v4 report", () => {
@@ -745,52 +757,52 @@ describe("Report Decoder", () => {
   describe("v5 reports", () => {
     it("should decode valid v5 report", () => {
       const decoded = decodeReport(mockV5FullReport, mockV5FeedId) as DecodedV5Report;
-
-      expect(decoded).toBeDefined();
-      expect(decoded.version).toBe("V5");
-      expect(decoded.nativeFee).toBeDefined();
-      expect(decoded.linkFee).toBeDefined();
-      expect(decoded.expiresAt).toBeDefined();
-      expect(decoded.rate).toBeDefined();
-      expect(decoded.timestamp).toBeDefined();
-      expect(decoded.duration).toBeDefined();
+      expect(decoded).toStrictEqual({
+        version: "V5",
+        ...commonFields(mockV5FeedId),
+        rate: 1234567890000000000n,
+        timestamp: V5_TIMESTAMP,
+        duration: 3600,
+      });
     });
   });
 
   describe("v6 reports", () => {
     it("should decode valid v6 report", () => {
       const decoded = decodeReport(mockV6FullReport, mockV6FeedId) as DecodedV6Report;
-      expect(decoded).toBeDefined();
-      expect(decoded.version).toBe("V6");
-      expect((decoded as any).price).toBeDefined();
-      expect(decoded.price2).toBeDefined();
-      expect(decoded.price3).toBeDefined();
-      expect(decoded.price4).toBeDefined();
-      expect(decoded.price5).toBeDefined();
+      expect(decoded).toStrictEqual({
+        version: "V6",
+        ...commonFields(mockV6FeedId),
+        price: 50000000000000000000n,
+        price2: 51000000000000000000n,
+        price3: 52000000000000000000n,
+        price4: 53000000000000000000n,
+        price5: 54000000000000000000n,
+      });
     });
   });
 
   describe("v7 reports", () => {
     it("should decode valid v7 report", () => {
       const decoded = decodeReport(mockV7FullReport, mockV7FeedId) as DecodedV7Report;
-      expect(decoded).toBeDefined();
-      expect(decoded.version).toBe("V7");
-      expect(decoded.exchangeRate).toBeDefined();
+      expect(decoded).toStrictEqual({
+        version: "V7",
+        ...commonFields(mockV7FeedId),
+        exchangeRate: 987654321000000000n,
+      });
     });
   });
 
   describe("v8 reports", () => {
     it("should decode valid v8 report", () => {
       const decoded = decodeReport(mockV8FullReport, mockV8FeedId) as DecodedV8Report;
-
-      expect(decoded).toBeDefined();
-      expect(decoded.version).toBe("V8");
-      expect(decoded.nativeFee).toBeDefined();
-      expect(decoded.linkFee).toBeDefined();
-      expect(decoded.expiresAt).toBeDefined();
-      expect(decoded.midPrice).toBeDefined();
-      expect(decoded.lastUpdateTimestamp).toBeDefined();
-      expect(decoded.marketStatus).toBeDefined();
+      expect(decoded).toStrictEqual({
+        version: "V8",
+        ...commonFields(mockV8FeedId),
+        lastUpdateTimestamp: V8_LAST_UPDATE_TIMESTAMP,
+        midPrice: 60000000000000000000n,
+        marketStatus: 2,
+      });
     });
 
     it("should preserve nanosecond-precision lastUpdateTimestamp for v8 reports", () => {
@@ -799,11 +811,11 @@ describe("Report Decoder", () => {
         ["bytes32", "uint32", "uint32", "uint192", "uint192", "uint32", "uint64", "int192", "uint32"],
         [
           mockV8FeedId,
-          Math.floor(Date.now() / 1000),
-          Math.floor(Date.now() / 1000),
+          VALID_FROM,
+          OBSERVATIONS,
           1000000000000000000n,
           2000000000000000000n,
-          Math.floor(Date.now() / 1000) + 3600,
+          EXPIRES_AT,
           nsTimestamp,
           60000000000000000000n,
           2,
@@ -836,11 +848,11 @@ describe("Report Decoder", () => {
         ["bytes32", "uint32", "uint32", "uint192", "uint192", "uint32", "uint64", "int192", "uint32"],
         [
           mockV8FeedId,
-          Math.floor(Date.now() / 1000),
-          Math.floor(Date.now() / 1000),
+          VALID_FROM,
+          OBSERVATIONS,
           1000000000000000000n,
           2000000000000000000n,
-          Math.floor(Date.now() / 1000) + 3600,
+          EXPIRES_AT,
           BigInt(Math.floor(Date.now() / 1000)),
           60000000000000000000n,
           99, // Invalid market status
@@ -865,16 +877,14 @@ describe("Report Decoder", () => {
   describe("v9 reports", () => {
     it("should decode valid v9 report", () => {
       const decoded = decodeReport(mockV9FullReport, mockV9FeedId) as DecodedV9Report;
-
-      expect(decoded).toBeDefined();
-      expect(decoded.version).toBe("V9");
-      expect(decoded.nativeFee).toBeDefined();
-      expect(decoded.linkFee).toBeDefined();
-      expect(decoded.expiresAt).toBeDefined();
-      expect(decoded.navPerShare).toBeDefined();
-      expect(decoded.navDate).toBeDefined();
-      expect(decoded.aum).toBeDefined();
-      expect(decoded.ripcord).toBeDefined();
+      expect(decoded).toStrictEqual({
+        version: "V9",
+        ...commonFields(mockV9FeedId),
+        navPerShare: 1050000000000000000n,
+        navDate: Number(V9_NAV_DATE),
+        aum: 100000000000000000000000n,
+        ripcord: 0,
+      });
     });
 
     it("should handle malformed v9 report", () => {
@@ -892,11 +902,11 @@ describe("Report Decoder", () => {
         ["bytes32", "uint32", "uint32", "uint192", "uint192", "uint32", "int192", "uint64", "int192", "uint32"],
         [
           mockV9FeedId,
-          Math.floor(Date.now() / 1000),
-          Math.floor(Date.now() / 1000),
+          VALID_FROM,
+          OBSERVATIONS,
           1000000000000000000n,
           2000000000000000000n,
-          Math.floor(Date.now() / 1000) + 3600,
+          EXPIRES_AT,
           1050000000000000000n,
           BigInt(Math.floor(Date.now() / 1000)),
           100000000000000000000000n,
@@ -925,11 +935,11 @@ describe("Report Decoder", () => {
         ["bytes32", "uint32", "uint32", "uint192", "uint192", "uint32", "int192", "uint64", "int192", "uint32"],
         [
           mockV9FeedId,
-          Math.floor(Date.now() / 1000),
-          Math.floor(Date.now() / 1000),
+          VALID_FROM,
+          OBSERVATIONS,
           1000000000000000000n,
           2000000000000000000n,
-          Math.floor(Date.now() / 1000) + 3600,
+          EXPIRES_AT,
           1050000000000000000n,
           BigInt(Math.floor(Date.now() / 1000)),
           100000000000000000000000n,
@@ -957,19 +967,17 @@ describe("Report Decoder", () => {
   describe("v10 reports", () => {
     it("should decode valid v10 report", () => {
       const decoded = decodeReport(mockV10FullReport, mockV10FeedId) as DecodedV10Report;
-
-      expect(decoded).toBeDefined();
-      expect(decoded.version).toBe("V10");
-      expect(decoded.nativeFee).toBeDefined();
-      expect(decoded.linkFee).toBeDefined();
-      expect(decoded.expiresAt).toBeDefined();
-      expect(decoded.price).toBeDefined();
-      expect(decoded.lastUpdateTimestamp).toBeDefined();
-      expect(decoded.marketStatus).toBeDefined();
-      expect(decoded.currentMultiplier).toBeDefined();
-      expect(decoded.newMultiplier).toBeDefined();
-      expect(decoded.activationDateTime).toBeDefined();
-      expect(decoded.tokenizedPrice).toBeDefined();
+      expect(decoded).toStrictEqual({
+        version: "V10",
+        ...commonFields(mockV10FeedId),
+        lastUpdateTimestamp: V10_LAST_UPDATE_TIMESTAMP,
+        price: 75000000000000000000n,
+        marketStatus: 2,
+        currentMultiplier: 1000000000000000000n,
+        newMultiplier: 1100000000000000000n,
+        activationDateTime: V10_ACTIVATION_DATE_TIME,
+        tokenizedPrice: 150000000000000000000n,
+      });
     });
 
     it("should handle malformed v10 report", () => {
@@ -997,11 +1005,11 @@ describe("Report Decoder", () => {
         ],
         [
           mockV10FeedId,
-          Math.floor(Date.now() / 1000),
-          Math.floor(Date.now() / 1000),
+          VALID_FROM,
+          OBSERVATIONS,
           1000000000000000000n,
           2000000000000000000n,
-          Math.floor(Date.now() / 1000) + 3600,
+          EXPIRES_AT,
           BigInt(Math.floor(Date.now() / 1000)),
           75000000000000000000n,
           99, // Invalid market status
@@ -1026,26 +1034,6 @@ describe("Report Decoder", () => {
       expect(() => decodeReport(invalidFullReport, mockV10FeedId)).toThrow("Invalid market status");
     });
 
-    it("should decode all v10 fields correctly", () => {
-      const decoded = decodeReport(mockV10FullReport, mockV10FeedId) as DecodedV10Report;
-
-      // Verify all numeric fields are properly parsed
-      expect(typeof decoded.lastUpdateTimestamp).toBe("bigint");
-      expect(typeof decoded.marketStatus).toBe("number");
-      expect(typeof decoded.activationDateTime).toBe("number");
-      expect(typeof decoded.price).toBe("bigint");
-      expect(typeof decoded.currentMultiplier).toBe("bigint");
-      expect(typeof decoded.newMultiplier).toBe("bigint");
-      expect(typeof decoded.tokenizedPrice).toBe("bigint");
-
-      // Verify market status is valid
-      expect([0, 1, 2]).toContain(decoded.marketStatus);
-
-      expect(decoded.currentMultiplier).toBeGreaterThan(0n);
-      expect(decoded.newMultiplier).toBeGreaterThan(0n);
-      expect(decoded.currentMultiplier).not.toBe(decoded.newMultiplier);
-    });
-
     it("should preserve nanosecond-precision lastUpdateTimestamp for v10 reports", () => {
       const nsTimestamp = 1790587056509123457n; // exceeds Number.MAX_SAFE_INTEGER
       const reportBlob = abiCoder.encode(
@@ -1066,11 +1054,11 @@ describe("Report Decoder", () => {
         ],
         [
           mockV10FeedId,
-          Math.floor(Date.now() / 1000),
-          Math.floor(Date.now() / 1000),
+          VALID_FROM,
+          OBSERVATIONS,
           1000000000000000000n,
           2000000000000000000n,
-          Math.floor(Date.now() / 1000) + 3600,
+          EXPIRES_AT,
           nsTimestamp,
           75000000000000000000n,
           2,
@@ -1100,56 +1088,37 @@ describe("Report Decoder", () => {
   describe("v11 reports", () => {
     it("should decode valid v11 report", () => {
       const decoded = decodeReport(mockV11FullReport, mockV11FeedId) as DecodedV11Report;
-
-      expect(decoded).toBeDefined();
-      expect(decoded.version).toBe("V11");
-      expect(decoded.nativeFee).toBeDefined();
-      expect(decoded.linkFee).toBeDefined();
-      expect(decoded.expiresAt).toBeDefined();
-
-      expect(decoded.mid).toBeDefined();
-      expect(decoded.lastSeenTimestampNs).toBeDefined();
-      expect(decoded.bid).toBeDefined();
-      expect(decoded.bidVolume).toBeDefined();
-      expect(decoded.ask).toBeDefined();
-      expect(decoded.askVolume).toBeDefined();
-      expect(decoded.lastTradedPrice).toBeDefined();
-      expect(decoded.marketStatus).toBeDefined();
+      expect(decoded).toStrictEqual({
+        version: "V11",
+        ...commonFields(mockV11FeedId),
+        mid: 103000000000000000000n,
+        lastSeenTimestampNs: V11_LAST_SEEN_TIMESTAMP_NS,
+        bid: 101000000000000000000n,
+        bidVolume: 10001n,
+        ask: 105000000000000000000n,
+        askVolume: 10002n,
+        lastTradedPrice: 104000000000000000000n,
+        marketStatus: 2,
+      });
     });
 
     it("should handle malformed v11 report", () => {
       const malformedReport = "0xinvalid";
       expect(() => decodeReport(malformedReport, mockV11FeedId)).toThrow();
     });
-
-    it("should decode all v11 fields correctly", () => {
-      const decoded = decodeReport(mockV11FullReport, mockV11FeedId) as DecodedV11Report;
-
-      // Verify all numeric fields are properly parsed
-      expect(typeof decoded.mid).toBe("bigint");
-      expect(typeof decoded.lastSeenTimestampNs).toBe("bigint");
-      expect(typeof decoded.bid).toBe("bigint");
-      expect(typeof decoded.bidVolume).toBe("bigint");
-      expect(typeof decoded.ask).toBe("bigint");
-      expect(typeof decoded.askVolume).toBe("bigint");
-      expect(typeof decoded.lastTradedPrice).toBe("bigint");
-      expect(typeof decoded.marketStatus).toBe("number");
-    });
   });
 
   describe("v12 reports", () => {
     it("should decode valid v12 report", () => {
       const decoded = decodeReport(mockV12FullReport, mockV12FeedId) as DecodedV12Report;
-
-      expect(decoded).toBeDefined();
-      expect(decoded.version).toBe("V12");
-      expect(decoded.nativeFee).toBeDefined();
-      expect(decoded.linkFee).toBeDefined();
-      expect(decoded.expiresAt).toBeDefined();
-      expect(decoded.navPerShare).toBeDefined();
-      expect(decoded.nextNavPerShare).toBeDefined();
-      expect(decoded.navDate).toBeDefined();
-      expect(decoded.ripcord).toBeDefined();
+      expect(decoded).toStrictEqual({
+        version: "V12",
+        ...commonFields(mockV12FeedId),
+        navPerShare: 1050000000000000000n,
+        nextNavPerShare: 1060000000000000000n,
+        navDate: Number(V12_NAV_DATE),
+        ripcord: 0,
+      });
     });
 
     it("should handle malformed v12 report", () => {
@@ -1167,11 +1136,11 @@ describe("Report Decoder", () => {
         ["bytes32", "uint32", "uint32", "uint192", "uint192", "uint32", "int192", "int192", "uint64", "uint32"],
         [
           mockV12FeedId,
-          Math.floor(Date.now() / 1000),
-          Math.floor(Date.now() / 1000),
+          VALID_FROM,
+          OBSERVATIONS,
           1000000000000000000n,
           2000000000000000000n,
-          Math.floor(Date.now() / 1000) + 3600,
+          EXPIRES_AT,
           1050000000000000000n,
           1060000000000000000n,
           BigInt(Math.floor(Date.now() / 1000)),
@@ -1200,11 +1169,11 @@ describe("Report Decoder", () => {
         ["bytes32", "uint32", "uint32", "uint192", "uint192", "uint32", "int192", "int192", "uint64", "uint32"],
         [
           mockV12FeedId,
-          Math.floor(Date.now() / 1000),
-          Math.floor(Date.now() / 1000),
+          VALID_FROM,
+          OBSERVATIONS,
           1000000000000000000n,
           2000000000000000000n,
-          Math.floor(Date.now() / 1000) + 3600,
+          EXPIRES_AT,
           1050000000000000000n,
           1060000000000000000n,
           BigInt(Math.floor(Date.now() / 1000)),
@@ -1232,33 +1201,20 @@ describe("Report Decoder", () => {
   describe("v13 reports", () => {
     it("should decode valid v13 report", () => {
       const decoded = decodeReport(mockV13FullReport, mockV13FeedId) as DecodedV13Report;
-
-      expect(decoded).toBeDefined();
-      expect(decoded.version).toBe("V13");
-      expect(decoded.nativeFee).toBeDefined();
-      expect(decoded.linkFee).toBeDefined();
-      expect(decoded.expiresAt).toBeDefined();
-      expect(decoded.bestAsk).toBeDefined();
-      expect(decoded.bestBid).toBeDefined();
-      expect(decoded.askVolume).toBeDefined();
-      expect(decoded.bidVolume).toBeDefined();
-      expect(decoded.lastTradedPrice).toBeDefined();
+      expect(decoded).toStrictEqual({
+        version: "V13",
+        ...commonFields(mockV13FeedId),
+        bestAsk: 75000000000000000000n,
+        bestBid: 78000000000000000000n,
+        askVolume: 10000,
+        bidVolume: 11000,
+        lastTradedPrice: 76000000000000000000n,
+      });
     });
 
     it("should handle malformed v13 report", () => {
       const malformedReport = "0xinvalid";
       expect(() => decodeReport(malformedReport, mockV13FeedId)).toThrow();
-    });
-
-    it("should decode all v13 fields correctly", () => {
-      const decoded = decodeReport(mockV13FullReport, mockV13FeedId) as DecodedV13Report;
-
-      // Verify all numeric fields are properly parsed
-      expect(typeof decoded.bestAsk).toBe("bigint");
-      expect(typeof decoded.bestBid).toBe("bigint");
-      expect(typeof decoded.askVolume).toBe("number");
-      expect(typeof decoded.bidVolume).toBe("number");
-      expect(typeof decoded.lastTradedPrice).toBe("bigint");
     });
   });
 
@@ -1426,11 +1382,11 @@ describe("Report Decoder", () => {
         ],
         [
           mockV14FeedId,
-          Math.floor(Date.now() / 1000),
-          Math.floor(Date.now() / 1000),
+          VALID_FROM,
+          OBSERVATIONS,
           1000000000000000000n,
           2000000000000000000n,
-          Math.floor(Date.now() / 1000) + 3600,
+          EXPIRES_AT,
           100000000000000000000n,
           99000000000000000000n,
           101000000000000000000n,
